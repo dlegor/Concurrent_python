@@ -1,0 +1,21 @@
+# for the model
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+torchvision
+torchaudio
+
+# for the generator
+requests
+
+# API
+fastapi
+uvicorn[standard]   
+pydantic
+redis
+
+#extra
+rich
+tabulate
+ipython
+jupyterlab
+ipykernel

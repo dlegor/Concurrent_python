@@ -1,0 +1,53 @@
+services:
+  # Redis
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: >
+      redis-server
+      --appendonly yes
+      --appendfsync everysec
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"] #redis test
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+  # ML Inference API
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      REDIS_URL: redis://redis:6379
+      MODEL_PATH: /app/inefficient_model.pt
+      # Parameters - dynamic batcher 
+      MAX_BATCH_SIZE: "128"        
+      MAX_WAIT_MS: "5"             # max ms to wait for the batch to fill
+      BATCHER_WORKERS: "4"         # thread pool size for the batcher
+      # JIT compilation 
+      # USE_TORCH_COMPILE: "0"       # set to "1" to enable torch.compile
+    volumes:
+      # Mount the model file / just read-only
+      - ./inefficient_model.pt:/app/inefficient_model.pt:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8000/health || exit 1"] #test the api
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+volumes:
+  redis_data:
